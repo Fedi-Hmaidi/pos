@@ -1,0 +1,44 @@
+services:
+  web:
+    build: .
+    ports:
+      - "3001:80"
+    depends_on:
+      - api
+    restart: unless-stopped
+
+  api:
+    build: ./backend
+    environment:
+      DATABASE_URL: postgresql+psycopg://marchepro:marchepro@db:5432/marchepro
+      COOKIE_SECURE: ${COOKIE_SECURE:-false}
+      APP_ORIGINS: ${APP_ORIGINS:-http://localhost:3001,http://localhost:5173,http://localhost:8000}
+      INVOICE_STORAGE_DIR: /app/data/invoices
+      BUSINESS_NAME: ${BUSINESS_NAME:-MarchéPro — Grossiste alimentaire}
+    volumes:
+      - supplier_invoice_data:/app/data/invoices
+    ports:
+      - "8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: marchepro
+      POSTGRES_USER: marchepro
+      POSTGRES_PASSWORD: marchepro
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U marchepro -d marchepro"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+volumes:
+  postgres_data:
+  supplier_invoice_data:
